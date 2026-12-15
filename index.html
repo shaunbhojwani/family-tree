@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family tree</title>
+<meta name="description" content="A private family tree that relatives build together: an interactive graph with ancestors above and younger generations below.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f6f8,#18181c);--panel:light-dark(#ffffffee,#222228f2);--ink:light-dark(#1d1d24,#e4e4ea);--mute:light-dark(#6a6a76,#9a9aa6);
+--line:light-dark(#dcdce3,#34343c);--node:light-dark(#7a7a86,#9c9ca8);--edge:light-dark(#c9c9d2,#3c3c46);--acc:light-dark(#5b4bd6,#9d8cff);--accInk:#fff;--field:light-dark(#f1f1f4,#18181c)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{margin:0;line-height:1.1;font-weight:700}
+a{color:var(--acc)}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 14px}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600}
+.danger{color:#c4314b}.danger.armed{background:#c4314b;color:#fff;border-color:#c4314b}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#cv.hand{cursor:pointer}
+.bar{position:fixed;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;pointer-events:none;z-index:2}
+.bar>*{pointer-events:auto}
+.brand{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;backdrop-filter:blur(8px)}
+.brand h1{font-size:20px}.brand span{font-size:13px;color:var(--mute)}
+.srch{position:relative;flex:1 1 220px;max-width:380px}
+#q{width:100%;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(8px)}
+#res{position:absolute;top:50px;left:0;right:0;list-style:none;margin:0;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;max-height:50vh;overflow:auto;backdrop-filter:blur(8px)}
+#res button{width:100%;border:0;background:transparent;text-align:start;display:flex;justify-content:space-between;gap:8px}
+#res button:hover{background:var(--field)}
+#res small{color:var(--mute)}
+.tools{display:flex;gap:8px;margin-left:auto}
+.tools button{backdrop-filter:blur(8px)}
+#side{position:fixed;top:76px;right:12px;bottom:12px;width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;overflow:auto;z-index:3;backdrop-filter:blur(10px)}
+@media(max-width:700px){#side{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62vh}}
+#side h2{font-size:26px;padding-right:44px}
+.x{position:absolute;top:12px;right:12px;width:44px;padding:0;border:0;background:transparent;font-size:22px}
+dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 12px;margin:14px 0}
+dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
+.notes{white-space:pre-wrap;border-top:1px solid var(--line);padding-top:10px;margin-bottom:10px}
+#side h3,#famDlg h3{font-size:14px;color:var(--mute);font-weight:600;margin:18px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;border-radius:999px;padding:0 12px;font-size:15px}
+.chip small{color:var(--mute);margin-left:6px}
+.add{border-style:dashed;color:var(--mute);background:transparent}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.muted{color:var(--mute);font-size:14px}
+.hint{position:fixed;left:12px;bottom:12px;font-size:13px;color:var(--mute);z-index:1;pointer-events:none;margin:0}
+@media(max-width:700px){.hint{display:none}}
+#empty{position:fixed;inset:0;display:grid;place-items:center;z-index:1;pointer-events:none}
+#empty>div{pointer-events:auto;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;max-width:400px;margin:16px}
+#empty h2{font-size:28px;margin-bottom:8px}
+/* sign-in and other full-screen steps */
+#gate{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;place-items:center;overflow:auto;padding:16px}
+.card{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;display:grid;gap:14px}
+.card h1{font-size:32px}
+.card p{margin:0}
+.card form{padding:0}
+.goog{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600}
+.sep{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px}.sep::before,.sep::after{content:"";flex:1;border-top:1px solid var(--line)}
+.link{border:0;background:none;color:var(--acc);padding:0;min-height:32px;text-decoration:underline}
+.err{color:#c4314b;font-size:14px;margin:0}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--panel);color:var(--ink);backdrop-filter:blur(10px)}
+dialog::backdrop{background:#0009}
+form{padding:22px;display:grid;gap:12px}
+dialog h2{font-size:24px}
+#famDlg>div{padding:22px;position:relative}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.list select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--field);padding:0 8px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:480px){.g2{grid-template-columns:minmax(0,1fr)}}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+label input,label select,label textarea{min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+textarea{min-height:90px;resize:vertical}
+.imp{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px;cursor:pointer}
+.pick{background:var(--field);border-radius:12px;padding:12px;display:grid;gap:8px}
+.or{text-align:center;font-size:14px;color:var(--mute)}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+#msg.show{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="gate"><div class="card"><h1>Family tree</h1><p class="muted">Loading…</p></div></div>
+
+<canvas id="cv" aria-label="Family tree graph"></canvas>
+
+<div class="bar">
+  <div class="brand"><h1 id="famName">Family tree</h1><span id="stat"></span></div>
+  <div class="srch"><input id="q" type="search" placeholder="Find a person or place" aria-label="Find a person" autocomplete="off"><ul id="res" hidden></ul></div>
+  <div class="tools"><button id="fitB" title="Show everyone">Fit</button><button id="famB">Family</button><button class="pri" id="addNew">Add person</button></div>
+</div>
+
+<div id="empty" hidden><div><h2>Plant the first name</h2><p class="muted">Start with yourself, then add parents above and children below.</p><button class="pri" data-new="1" id="eB">Add the first person</button></div></div>
+<p class="hint">■ male · ● female · ◆ not set &nbsp;|&nbsp; Drag to pan · scroll or pinch to zoom · drag a person to move them · tap to open</p>
+
+<aside id="side" hidden aria-live="polite"><button class="x" id="x" aria-label="Close">×</button><div id="sideC"></div></aside>
+
+<dialog id="famDlg"><div><button class="x" id="famX" aria-label="Close">×</button><div id="famC"></div></div></dialog>
+
+<dialog id="dlg"><form id="frm" method="dialog">
+  <h2 id="fT">Add a person</h2>
+  <div class="pick" id="pickBox" hidden>
+    <label>Already in the tree? Choose them<select id="pick"></select></label>
+    <div class="or">or fill in a new person below</div>
+  </div>
+  <div class="g2">
+    <label>First and middle names<input id="fFirst" autocomplete="off"></label>
+    <label>Surname<input id="fLast" autocomplete="off"></label>
+  </div>
+  <div class="g2">
+    <label>Birth surname, if different<input id="fBirthName" autocomplete="off"></label>
+    <label>Sex<select id="fSex"><option value="">Not set</option><option value="m">Male</option><option value="f">Female</option></select></label>
+  </div>
+  <div class="g2">
+    <label>Born (e.g. 1923 or c. 1890)<input id="fBorn" autocomplete="off"></label>
+    <label>Birthplace<input id="fPlace" autocomplete="off"></label>
+  </div>
+  <label>Died (leave blank if living)<input id="fDied" autocomplete="off"></label>
+  <div class="g2" id="parBox">
+    <label>Father<select id="fFather"></select></label>
+    <label>Mother<select id="fMother"></select></label>
+  </div>
+  <label>Notes, stories, sources<textarea id="fNotes"></textarea></label>
+  <div class="row" style="justify-content:space-between">
+    <button type="button" class="danger" id="del" hidden>Delete person</button>
+    <div class="row" style="margin-left:auto">
+      <button type="button" id="cancel">Cancel</button>
+      <button type="submit" class="pri" id="save">Save</button>
+    </div>
+  </div>
+</form></dialog>
+<div id="msg" role="status"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
